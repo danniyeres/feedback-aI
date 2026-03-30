@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feedback AI - Agentic Homework Checker</title>
+    <style>
+      :root {
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --text: #102136;
+        --muted: #5b6b7c;
+        --accent: #0f766e;
+        --accent-soft: #d7f1ee;
+        --danger: #b42318;
+        --border: #d8e1e8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 10% 0%, #dff3ff 0, transparent 40%),
+          radial-gradient(circle at 100% 100%, #e5ffe9 0, transparent 35%),
+          var(--bg);
+      }
+
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 2.25rem 1rem 3rem;
+      }
+
+      h1 {
+        margin: 0;
+        letter-spacing: 0.01em;
+      }
+
+      .subtitle {
+        color: var(--muted);
+        margin-top: 0.5rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1rem;
+        box-shadow: 0 10px 24px rgba(16, 33, 54, 0.06);
+      }
+
+      .upload-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.75rem;
+      }
+
+      input[type="file"] {
+        width: 100%;
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+        padding: 0.75rem;
+        background: #fcfdfd;
+      }
+
+      button {
+        border: none;
+        border-radius: 12px;
+        padding: 0.85rem 1.2rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .primary {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .secondary {
+        background: var(--accent-soft);
+        color: #0a5f58;
+      }
+
+      .status {
+        min-height: 1.25rem;
+        margin-top: 0.75rem;
+        font-size: 0.95rem;
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      .status.ok {
+        color: var(--accent);
+      }
+
+      .metrics {
+        margin-top: 1rem;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+
+      .metric {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.75rem;
+        background: #fafcfd;
+      }
+
+      .metric-label {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .metric-value {
+        margin-top: 0.35rem;
+        font-weight: 700;
+      }
+
+      .feedback-wrap {
+        margin-top: 1rem;
+      }
+
+      pre {
+        margin: 0;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1rem;
+        background: #f8fbff;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      .actions {
+        margin-top: 0.75rem;
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      @media (max-width: 760px) {
+        .upload-row {
+          grid-template-columns: 1fr;
+        }
+
+        .metrics {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Feedback AI</h1>
+      <p class="subtitle">Upload <code>homework.zip</code>, run isolated backend checks, and review generated <code>feedback.md</code>.</p>
+
+      <section class="panel">
+        <form id="upload-form">
+          <div class="upload-row">
+            <input id="file-input" name="file" type="file" accept=".zip" required />
+            <button id="submit-btn" class="primary" type="submit">Evaluate Zip</button>
+          </div>
+        </form>
+
+        <div id="status" class="status"></div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Run ID</div>
+            <div id="run-id" class="metric-value">-</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Setup</div>
+            <div id="setup-status" class="metric-value">-</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Quality Score</div>
+            <div id="quality-score" class="metric-value">-</div>
+          </div>
+        </div>
+
+        <div class="feedback-wrap">
+          <h3>feedback.md Preview</h3>
+          <pre id="feedback-content">No feedback generated yet.</pre>
+          <div class="actions">
+            <button id="download-btn" class="secondary" type="button" disabled>Download feedback.md</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const form = document.getElementById("upload-form");
+      const fileInput = document.getElementById("file-input");
+      const statusEl = document.getElementById("status");
+      const runIdEl = document.getElementById("run-id");
+      const setupStatusEl = document.getElementById("setup-status");
+      const qualityScoreEl = document.getElementById("quality-score");
+      const feedbackEl = document.getElementById("feedback-content");
+      const downloadBtn = document.getElementById("download-btn");
+      const submitBtn = document.getElementById("submit-btn");
+
+      let lastRunId = null;
+
+      function setStatus(message, mode = "") {
+        statusEl.textContent = message;
+        statusEl.className = `status ${mode}`.trim();
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        if (!fileInput.files.length) {
+          setStatus("Please select a .zip file.", "error");
+          return;
+        }
+
+        const file = fileInput.files[0];
+        const data = new FormData();
+        data.append("file", file);
+
+        submitBtn.disabled = true;
+        downloadBtn.disabled = true;
+        setStatus("Running evaluation... this can take up to a few minutes.");
+
+        try {
+          const response = await fetch("/api/evaluate", {
+            method: "POST",
+            body: data,
+          });
+
+          const body = await response.json();
+          if (!response.ok) {
+            throw new Error(body.detail || "Evaluation failed.");
+          }
+
+          lastRunId = body.run_id;
+          runIdEl.textContent = body.run_id;
+          setupStatusEl.textContent = body.setup_ok ? "PASS" : "FAIL";
+          qualityScoreEl.textContent = `${body.quality_score}/100`;
+          feedbackEl.textContent = body.feedback_markdown || "Feedback generated, but markdown is empty.";
+          downloadBtn.disabled = false;
+          setStatus("Evaluation completed.", "ok");
+        } catch (error) {
+          setStatus(error.message || "Unexpected error", "error");
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      downloadBtn.addEventListener("click", () => {
+        if (!lastRunId) return;
+        window.location.href = `/api/runs/${lastRunId}/feedback.md`;
+      });
+    </script>
+  </body>
+</html>

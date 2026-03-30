@@ -1,0 +1,11 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.swp
+.DS_Store
+runs/*/sandbox
+runs/*/homework.zip
+runs/*/feedback.md

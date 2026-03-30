@@ -1,0 +1,13 @@
+services:
+  feedback-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: feedback-ai
+    ports:
+      - "8000:8000"
+    environment:
+      - RUNS_ROOT=/workspace/runs
+    volumes:
+      - ./runs:/workspace/runs
+    restart: unless-stopped
